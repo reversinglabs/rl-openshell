@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rl-interceptor
+  labels: {{- include "rl.labels" . | nindent 4 }}
+    app.kubernetes.io/name: rl-interceptor
+spec:
+  replicas: {{ .Values.interceptor.replicas }}
+  selector: {matchLabels: {app.kubernetes.io/name: rl-interceptor}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: rl-interceptor}
+    spec:
+      imagePullSecrets: {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- include "rl.scheduling" . | nindent 6 }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: rl-interceptor
+          image: {{ include "rl.image" (list . "rl-interceptor" "interceptor") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- include "rl.caEnv" . | nindent 12 }}
+            - {name: RL_LISTEN, value: ":18081"}
+            - {name: RL_REGISTRATION_NAME, value: rl-governance}
+            - {name: RL_BASELINE, value: /etc/rl-openshell/baseline.json}
+            - {name: RL_VERDICT_STORE, value: /var/lib/rl-openshell/verdicts.json}
+            - {name: RL_GATEWAY_JWKS_URL, value: {{ .Values.gateway.jwksUrl | quote }}}
+            - {name: RL_GATEWAY_ISSUER, value: {{ .Values.gateway.issuer | quote }}}
+            - {name: RL_GATEWAY_GRPC, value: {{ .Values.gateway.grpc | quote }}}
+            - {name: RL_GATEWAY_CA, value: /etc/rl/gateway-ca/ca.crt}
+            - {name: RL_GATEWAY_TOKEN, valueFrom: {secretKeyRef: {name: {{ .Values.gateway.tokenSecretName }}, key: token}}}
+            - {name: RL_TICLOUD_USER, valueFrom: {secretKeyRef: {name: {{ .Values.intelligence.secretName }}, key: username}}}
+            - {name: RL_TICLOUD_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.intelligence.secretName }}, key: password}}}
+            - {name: RL_TICLOUD_URL, value: {{ .Values.intelligence.url | quote }}}
+            - {name: RL_TLS_CERT, value: /etc/rl/tls/tls.crt}
+            - {name: RL_TLS_KEY, value: /etc/rl/tls/tls.key}
+          ports: [{name: grpc, containerPort: 18081}]
+          # Native gRPC probes cannot send TLS/JWT credentials.
+          readinessProbe: {tcpSocket: {port: 18081}, initialDelaySeconds: 2}
+          resources: {{- toYaml .Values.interceptor.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: tls, mountPath: /etc/rl/tls, readOnly: true}
+            - {name: gateway-ca, mountPath: /etc/rl/gateway-ca, readOnly: true}
+            - {name: baseline, mountPath: /etc/rl-openshell, readOnly: true}
+            - {name: verdicts, mountPath: /var/lib/rl-openshell}
+      volumes:
+        - {name: tls, secret: {secretName: {{ .Values.tls.secretName }}}}
+        - {name: gateway-ca, secret: {secretName: {{ .Values.gateway.caSecretName }}}}
+        - {name: baseline, configMap: {name: rl-openshell-baseline}}
+        - {name: verdicts, persistentVolumeClaim: {claimName: rl-openshell-verdicts}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rl-interceptor
+  labels: {{- include "rl.labels" . | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: rl-interceptor}
+  ports: [{name: grpc, port: 18081, targetPort: grpc}]

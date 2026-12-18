@@ -1,0 +1,1 @@
+Copied from https://github.com/NVIDIA/OpenShell commit 2804f68501fc74da71ff3783b7074682a7a3e276 (Apache-2.0). Regenerate with services/scripts/gen-proto.sh

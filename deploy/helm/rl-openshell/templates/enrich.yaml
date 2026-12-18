@@ -1,0 +1,45 @@
+{{- if .Values.enrich.enabled }}
+# rl-enrich runs as a DaemonSet on the gateway nodes so it can tail the OCSF JSONL file.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: rl-enrich
+  labels: {{- include "rl.labels" . | nindent 4 }}
+    app.kubernetes.io/name: rl-enrich
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: rl-enrich}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: rl-enrich}
+    spec:
+      imagePullSecrets: {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- with .Values.enrich.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.enrich.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: rl-enrich
+          image: {{ include "rl.image" (list . "rl-enrich" "enrich") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          env:
+            - {name: RL_OCSF_PATH, value: /ocsf/ocsf.jsonl}
+            - {name: RL_OUT_PATH, value: /out/ocsf-enriched.jsonl}
+            - {name: RL_VERDICT_STORE, value: /var/lib/rl-openshell/verdicts.json}
+            - {name: RL_REVOKE_WEBHOOK, value: {{ .Values.enrich.revokeWebhook | quote }}}
+            - {name: RL_RECLASS_POLL_S, value: {{ .Values.enrich.pollSeconds | quote }}}
+            - {name: RL_TICLOUD_USER, valueFrom: {secretKeyRef: {name: {{ .Values.intelligence.secretName }}, key: username}}}
+            - {name: RL_TICLOUD_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.intelligence.secretName }}, key: password}}}
+            - {name: RL_TICLOUD_URL, value: {{ .Values.intelligence.url | quote }}}
+          volumeMounts:
+            - {name: ocsf, mountPath: /ocsf, readOnly: true}
+            - {name: out, mountPath: /out}
+            - {name: verdicts, mountPath: /var/lib/rl-openshell}
+      volumes:
+        - {name: ocsf, hostPath: {path: {{ .Values.enrich.ocsfHostPath }}}}
+        - {name: out, hostPath: {path: {{ .Values.enrich.outPath }}, type: DirectoryOrCreate}}
+        - {name: verdicts, persistentVolumeClaim: {claimName: rl-openshell-verdicts}}
+{{- end }}

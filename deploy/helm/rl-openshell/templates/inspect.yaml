@@ -1,0 +1,71 @@
+{{- if and (hasPrefix "http://" (lower .Values.insight.url)) (not .Values.insight.allowInsecureTransport) }}
+{{- fail "insight.url uses plain http; use an https:// URL or set insight.allowInsecureTransport=true (isolated, trusted networks only)" }}
+{{- end }}
+{{- range $path, $cfg := dict "fast" .Values.inspect.fast "deep" .Values.inspect.deep }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rl-inspect-{{ $path }}
+  labels: {{- include "rl.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: rl-inspect-{{ $path }}
+spec:
+  replicas: {{ $cfg.replicas }}
+  selector: {matchLabels: {app.kubernetes.io/name: rl-inspect-{{ $path }}}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: rl-inspect-{{ $path }}}
+    spec:
+      imagePullSecrets: {{- toYaml $.Values.imagePullSecrets | nindent 8 }}
+      {{- include "rl.scheduling" $ | nindent 6 }}
+      securityContext: {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: rl-inspect
+          image: {{ include "rl.image" (list $ "rl-inspect" "inspect") }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          env:
+            {{- include "rl.caEnv" $ | nindent 12 }}
+            - {name: RL_LISTEN, value: ":50051"}
+            - {name: RL_REGISTRATION_NAME, value: rl-inspect-{{ $path }}}
+            - {name: RL_INSIGHT_URL, value: {{ $.Values.insight.url | quote }}}
+            - {name: RL_ALLOW_INSECURE_TRANSPORT, value: {{ $.Values.insight.allowInsecureTransport | quote }}}
+            {{- if $.Values.inspect.useIntelligence }}
+            - {name: RL_TICLOUD_USER, valueFrom: {secretKeyRef: {name: {{ $.Values.intelligence.secretName }}, key: username, optional: true}}}
+            - {name: RL_TICLOUD_PASSWORD, valueFrom: {secretKeyRef: {name: {{ $.Values.intelligence.secretName }}, key: password, optional: true}}}
+            - {name: RL_TICLOUD_URL, value: {{ $.Values.intelligence.url | quote }}}
+            {{- end }}
+            - {name: RL_VERDICT_STORE, value: /var/lib/rl-openshell/verdicts.json}
+            - {name: RL_GATEWAY_JWKS_URL, value: {{ $.Values.gateway.jwksUrl | quote }}}
+            - {name: RL_GATEWAY_ISSUER, value: {{ $.Values.gateway.issuer | quote }}}
+            - {name: RL_FAST_LOOKUP_MS, value: {{ default 300 $cfg.lookupMs | quote }}}
+            - {name: RL_DEEP_TIMEOUT_S, value: {{ default 4 $cfg.timeoutS | quote }}}
+            - {name: RL_TLS_CERT, value: /etc/rl/tls/tls.crt}
+            - {name: RL_TLS_KEY, value: /etc/rl/tls/tls.key}
+          ports: [{name: grpc, containerPort: 50051}]
+          # Native gRPC probes cannot send TLS/JWT credentials.
+          readinessProbe: {tcpSocket: {port: 50051}, initialDelaySeconds: 2}
+          livenessProbe: {tcpSocket: {port: 50051}, periodSeconds: 20}
+          resources: {{- toYaml $cfg.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            {{- if $.Values.gateway.trustCA }}
+            - {name: gateway-ca, mountPath: /etc/rl/gateway-ca, readOnly: true}
+            {{- end }}
+            - {name: tls, mountPath: /etc/rl/tls, readOnly: true}
+            - {name: verdicts, mountPath: /var/lib/rl-openshell}
+      volumes:
+        {{- if $.Values.gateway.trustCA }}
+        - {name: gateway-ca, secret: {secretName: {{ $.Values.gateway.caSecretName }}}}
+        {{- end }}
+        - {name: tls, secret: {secretName: {{ $.Values.tls.secretName }}}}
+        - {name: verdicts, persistentVolumeClaim: {claimName: rl-openshell-verdicts}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rl-inspect-{{ $path }}
+  labels: {{- include "rl.labels" $ | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: rl-inspect-{{ $path }}}
+  ports: [{name: grpc, port: 50051, targetPort: grpc}]
+{{- end }}

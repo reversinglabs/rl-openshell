@@ -1,0 +1,31 @@
+{
+  "requireApprovedImage": false,
+  "denyMaliciousProposals": false,
+  "mirroredHosts": [
+    "pypi.org", "files.pythonhosted.org",
+    "registry.npmjs.org", "registry.yarnpkg.com",
+    "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co", "hf.co",
+    "nvcr.io", "api.ngc.nvidia.com", "files.ngc.nvidia.com",
+    "proxy.golang.org", "crates.io", "static.crates.io", "rubygems.org",
+    "pythonhosted.org", "repo.anaconda.com", "conda.anaconda.org",
+    "download.pytorch.org", "ghcr.io", "registry-1.docker.io", "objects.githubusercontent.com"
+  ],
+  "networkMiddlewares": {
+    "rl-fast": {
+      "name": "ReversingLabs fast path",
+      "middleware": "rl-inspect-fast",
+      "order": 10,
+      "onError": "fail_closed",
+      "endpoints": {"include": ["**"], "exclude": ["artifactory.corp.internal"]},
+      "config": {"mode": "observe", "path": "fast", "deny_types": ["executable", "script", "pickle"], "allow_unknown": true}
+    },
+    "rl-deep": {
+      "name": "ReversingLabs deep path",
+      "middleware": "rl-inspect-deep",
+      "order": 20,
+      "onError": "fail_closed",
+      "endpoints": {"include": ["*.sharepoint.com", "drive.google.com", "*.googleusercontent.com", "uploads.github.com", "files.slack.com"]},
+      "config": {"mode": "observe", "path": "deep", "deny_types": ["executable", "script", "pickle", "archive"], "deny_suspicious": true}
+    }
+  }
+}

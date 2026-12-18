@@ -1,0 +1,41 @@
+# Image and skill admission in GitHub Actions.
+# Builds the sandbox image, scans it with Spectra Assure, and promotes it by digest only on pass.
+name: openshell-image-admission
+on:
+  push:
+    paths: ["sandbox-images/**"]
+jobs:
+  admit:
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    env:
+      RLSECURE_ENCODED_LICENSE: ${{ secrets.RLSECURE_ENCODED_LICENSE }}
+      RLSECURE_SITE_KEY: ${{ secrets.RLSECURE_SITE_KEY }}
+      RL_VERDICT_STORE: ${{ github.workspace }}/verdicts/verdicts.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build staging image
+        run: |
+          docker build -t registry.corp/staging/agent-base:${GITHUB_SHA} sandbox-images/agent-base
+          docker push registry.corp/staging/agent-base:${GITHUB_SHA}
+      - name: Install crane
+        run: go install github.com/google/go-containerregistry/cmd/crane@latest && echo "$HOME/go/bin" >> $GITHUB_PATH
+      - name: Pull verdict store
+        run: aws s3 cp s3://rl-openshell-verdicts/verdicts.json verdicts/verdicts.json || mkdir -p verdicts
+      - name: Spectra Assure scan + promote by digest
+        run: |
+          pip install -q requests
+          python -m rl_admission scan-image registry.corp/staging/agent-base:${GITHUB_SHA} \
+            --rl-level 5 --promote-to registry.corp/approved/agent-base
+      - name: Scan skill bundle
+        if: hashFiles('skills/**') != ''
+        run: |
+          tar czf skills.tgz skills
+          python -m rl_admission scan-file skills.tgz --kind skill --purl pkg:rl/openshell-skills/agent-skills@${GITHUB_SHA}
+      - name: Push verdict store
+        if: always()
+        run: aws s3 cp verdicts/verdicts.json s3://rl-openshell-verdicts/verdicts.json
+      - name: Upload SAFE reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: rl-reports, path: /tmp/**/report/**}

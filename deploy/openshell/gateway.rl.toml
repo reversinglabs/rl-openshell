@@ -1,0 +1,75 @@
+# ReversingLabs registrations for the OpenShell gateway config file.
+# Merge into the gateway TOML (or render through Helm values, see deploy/helm).
+# Field names and defaults: crates/openshell-server/src/config_file.rs
+# (MiddlewareServiceFileConfig) and crates/openshell-core/src/config.rs
+# (GatewayInterceptorConfig). The gateway contacts every service at startup
+# and refuses to start if one is unreachable: start RL services first.
+
+# --- Supervisor middleware: two registrations, one binary -----------------
+# Fast path: hash + type only inside the 500 ms platform default.
+[[openshell.supervisor.middleware]]
+name              = "rl-inspect-fast"
+grpc_endpoint     = "https://rl-inspect-fast.rl-openshell.svc.cluster.local:50051"
+tls_ca_cert_path  = "/etc/openshell/tls/rl-ca.pem"
+audience          = "urn:openshell:extension:middleware:rl-inspect-fast"
+max_payload_bytes = 4194304
+timeout           = "500ms"
+
+# Deep path: Spectra Core decomposition for unknown content on destinations
+# that require it. Same image, longer registration timeout.
+[[openshell.supervisor.middleware]]
+name              = "rl-inspect-deep"
+grpc_endpoint     = "https://rl-inspect-deep.rl-openshell.svc.cluster.local:50051"
+tls_ca_cert_path  = "/etc/openshell/tls/rl-ca.pem"
+audience          = "urn:openshell:extension:middleware:rl-inspect-deep"
+max_payload_bytes = 4194304
+timeout           = "5s"
+
+# --- Gateway interceptor -------------------------------------------------
+# Approval review shares one 400 ms internal budget within the 500 ms registration timeout.
+[[openshell.gateway.interceptors]]
+name               = "rl-governance"
+grpc_endpoint      = "https://rl-interceptor.rl-openshell.svc.cluster.local:18081"
+tls_ca_cert_path   = "/etc/openshell/tls/rl-ca.pem"
+audience           = "urn:openshell:extension:interceptor:rl-governance"
+order              = 10
+failure_policy     = "fail_closed"
+binding_policy     = "allowlist"   # never "dynamic" when the interceptor is a security boundary
+timeout            = "500ms"
+max_response_bytes = 1048576
+max_patches        = 32
+
+[[openshell.gateway.interceptors.bindings]]
+rpc    = "openshell.v1.OpenShell/CreateSandbox"
+phases = ["modify_operation", "validate"]
+
+[[openshell.gateway.interceptors.bindings]]
+rpc    = "openshell.v1.OpenShell/UpdateConfig"
+phases = ["validate"]
+
+[[openshell.gateway.interceptors.bindings]]
+rpc    = "openshell.v1.OpenShell/SubmitPolicyAnalysis"
+phases = ["modify_operation"]
+
+[[openshell.gateway.interceptors.bindings]]
+rpc    = "openshell.v1.OpenShell/ApproveDraftChunk"
+phases = ["validate"]
+
+[[openshell.gateway.interceptors.bindings]]
+rpc    = "openshell.v1.OpenShell/ApproveAllDraftChunks"
+phases = ["validate"]
+
+# --- Extension JWT signing (required so RL services can verify callers) ---
+# [openshell.gateway.gateway_jwt]
+# signing_key_path = "/etc/openshell/jwt/signing.pem"   # Ed25519 PKCS#8
+# public_key_path  = "/etc/openshell/jwt/public.pem"
+# kid_path         = "/etc/openshell/jwt/kid"
+# gateway_id       = "prod-gw-1"                          # -> iss = openshell-gateway:prod-gw-1
+# ttl_secs         = 900
+
+# --- OCSF export for rl-enrich -------------------------------------------
+# [openshell.gateway.ocsf_log]
+# path           = "/var/log/openshell/ocsf.jsonl"
+# schema_version = "1.3"
+# rotation       = "daily"
+# max_files      = 14

@@ -1,0 +1,21 @@
+# Spectra Detect Insight (FIE) values for the inline lookup pair.
+# helm install fie-fast oci://registry.reversinglabs.com/fie/charts/fie -n fie --values values.insight-fast.yaml \
+#   --set settings.cloudPassword=$SPECTRA_INTELLIGENCE_PASSWORD --set-file licenseFileContent=rl-license.enc
+replicaCount: 2
+resources:
+  requests: {cpu: 8, memory: 32Gi, ephemeral-storage: 100Gi}
+storage: {size: 64Gi, rlTmpInRam: true, tmpfsSize: 20Gi}
+service: {type: ClusterIP, port: 8000}
+settings:
+  httpAddress: ":8000"
+  concurrencyLimit: 20
+  numberOfRegularCores: 4
+  numberOfLargeCores: 0          # inline bodies are <= 4 MiB; no large-file lanes needed
+  largeFileThreshold: 0
+  maxUploadFileSize: 8           # MiB; inline pair only ever sees middleware payloads
+  paranoidMode: true             # enables the suspicious class
+  withThreatDetails: true        # threat_name/platform in responses (hash only leaves the host)
+  addFileType: enabled
+  timeout: 10s                   # applies to /scan only; the fast pair answers hash lookups. Keep it above any
+                                 # OpenShell registration timeout so OpenShell always times out first.
+  cloudThreatDataScope: non-limited   # 40 GiB DB: required for hash lookups

@@ -1,0 +1,15 @@
+ReversingLabs extension services for NVIDIA OpenShell (rl-openshell)
+Copyright 2026 ReversingLabs
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by NVIDIA Corporation:
+the OpenShell protocol definitions in services/proto/openshell/ and the Go code
+generated from them in services/gen/, from https://github.com/NVIDIA/OpenShell.
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+Licensed under the Apache License, Version 2.0
+(see services/proto/openshell/LICENSE.openshell).
+
+NVIDIA and OpenShell are trademarks of NVIDIA Corporation. ReversingLabs, Spectra
+Assure, Spectra Detect, Spectra Intelligence and Spectra Analyze are trademarks of
+ReversingLabs. Use of these names does not imply endorsement.

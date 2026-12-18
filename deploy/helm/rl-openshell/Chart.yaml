@@ -1,0 +1,8 @@
+apiVersion: v2
+name: rl-openshell
+description: ReversingLabs extension services for NVIDIA OpenShell (rl-inspect fast/deep middleware, rl-interceptor, rl-enrich)
+type: application
+version: 0.3.0
+appVersion: "0.1.0"
+keywords: [reversinglabs, openshell, spectra, supply-chain, malware]
+home: https://docs.reversinglabs.com

@@ -1,0 +1,17 @@
+# Spectra Detect Insight (FIE) values for the deep-path pair (Spectra Core decomposition).
+replicaCount: 2
+resources:
+  requests: {cpu: 8, memory: 32Gi, ephemeral-storage: 100Gi}
+storage: {size: 64Gi, rlTmpInRam: true, tmpfsSize: 20Gi}
+settings:
+  httpAddress: ":8000"
+  concurrencyLimit: 20
+  numberOfRegularCores: 6
+  numberOfLargeCores: 0
+  maxUploadFileSize: 8
+  paranoidMode: true
+  withThreatDetails: true
+  addFileType: force             # always identify, even when the hash is known
+  timeout: 20s                   # > OpenShell registration timeout (5s): the caller times out first,
+                                 # a FIE timeout restarts the Spectra Core instance and aborts co-resident work
+  cloudThreatDataScope: standard

@@ -1,0 +1,42 @@
+# Values overlay for the NVIDIA OpenShell Helm chart (oci://ghcr.io/nvidia/openshell/helm-chart).
+# The chart renders gatewayConfig.* into the gateway TOML; top-level lists become [[arrays of tables]].
+gatewayConfig:
+  openshell:
+    supervisor:
+      middleware:
+        - name: rl-inspect-fast
+          grpc_endpoint: https://rl-inspect-fast.rl-openshell.svc.cluster.local:50051
+          tls_ca_cert_path: /etc/openshell/tls/rl-ca.pem
+          audience: urn:openshell:extension:middleware:rl-inspect-fast
+          max_payload_bytes: 4194304
+          timeout: 500ms
+        - name: rl-inspect-deep
+          grpc_endpoint: https://rl-inspect-deep.rl-openshell.svc.cluster.local:50051
+          tls_ca_cert_path: /etc/openshell/tls/rl-ca.pem
+          audience: urn:openshell:extension:middleware:rl-inspect-deep
+          max_payload_bytes: 4194304
+          timeout: 5s
+    gateway:
+      interceptors:
+        - name: rl-governance
+          grpc_endpoint: https://rl-interceptor.rl-openshell.svc.cluster.local:18081
+          tls_ca_cert_path: /etc/openshell/tls/rl-ca.pem
+          audience: urn:openshell:extension:interceptor:rl-governance
+          order: 10
+          failure_policy: fail_closed
+          binding_policy: allowlist
+          timeout: 500ms
+          bindings:
+            - {rpc: openshell.v1.OpenShell/CreateSandbox, phases: [modify_operation, validate]}
+            - {rpc: openshell.v1.OpenShell/UpdateConfig, phases: [validate]}
+            - {rpc: openshell.v1.OpenShell/SubmitPolicyAnalysis, phases: [modify_operation]}
+            - {rpc: openshell.v1.OpenShell/ApproveDraftChunk, phases: [validate]}
+            - {rpc: openshell.v1.OpenShell/ApproveAllDraftChunks, phases: [validate]}
+server:
+  ocsfLog:
+    enabled: true
+    path: /var/log/openshell/ocsf.jsonl
+    schemaVersion: "1.3"
+  sandboxJwt:
+    gatewayId: prod-gw-1
+    ttlSecs: 900

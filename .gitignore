@@ -1,0 +1,8 @@
+services/bin/
+__pycache__/
+*.pyc
+.venv/
+.idea/
+.vscode/
+*.tgz
+.public-export

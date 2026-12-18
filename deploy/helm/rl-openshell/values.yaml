@@ -1,0 +1,93 @@
+image:
+  registry: registry.reversinglabs.com/openshell
+  tag: 0.1.0
+  # Optional immutable image digests, including the sha256: prefix.
+  digests: {inspect: "sha256:ce82d254a23461c6323a0033a4132009f6d21128dca03489ce72677f90d8c1f0", enrich: "sha256:64c8aa8e2af49c268aa6330cff49398064f1f4541c1debffa1240c5b63bb19d3", interceptor: "sha256:4dce011179b65e5fd888b7329f7aa9775e2c9ac23a96c505311656c2df97e150"}
+  pullPolicy: IfNotPresent
+imagePullSecrets: [{name: rl-registry}]
+
+# Optional: let the chart create the image pull Secret named in imagePullSecrets[0].
+# Leave create=false to use a Secret created beforehand (see README.md).
+registryCredentials:
+  create: false
+  server: ""
+  username: ""
+  password: ""
+
+# Scheduling for the rl-inspect and rl-interceptor pods (rl-enrich has its own nodeSelector below).
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Pod security context for every RL pod. Numeric IDs match the image's USER 65532;
+# fsGroup makes the shared verdict-store volume writable.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile: {type: RuntimeDefault}
+
+# TLS: a Secret with tls.crt/tls.key issued by the private CA the gateway trusts (tls_ca_cert_path).
+tls:
+  secretName: rl-openshell-tls
+  create: false   # true: create it from cert/key (pass with --set-file tls.cert=... --set-file tls.key=...)
+  cert: ""
+  key: ""
+
+gateway:
+  # Gateway HTTP listener that serves /.well-known/jwks.json for extension-token verification.
+  jwksUrl: https://openshell-gateway.openshell.svc.cluster.local:8080/.well-known/jwks.json
+  issuer: ""            # REQUIRED: exact openshell-gateway:<gateway_id>; empty prevents startup
+  grpc: openshell-gateway.openshell.svc.cluster.local:8080   # for rl-interceptor GetDraftPolicy
+  caSecretName: openshell-gateway-ca                          # key ca.crt
+  caCreate: false       # true: create caSecretName from caCert (--set-file gateway.caCert=ca.crt)
+  caCert: ""
+  # Mount the gateway CA into the RL pods and point SSL_CERT_FILE at it, so the JWKS
+  # fetch trusts the gateway's private CA. Public roots in the image stay trusted.
+  trustCA: true
+  tokenSecretName: rl-openshell-gateway-token                 # key token: operator token with policy read scope
+  tokenCreate: false    # true: create tokenSecretName from token
+  token: ""
+
+insight:
+  url: http://fie.fie.svc.cluster.local:8000     # Spectra Detect Insight (FIE Helm chart) service
+  # Allows plain-HTTP Insight/Intelligence URLs and HTTPS-to-HTTP redirects (RL_ALLOW_INSECURE_TRANSPORT).
+  # Off by default: use an https:// Insight URL, or set true only on an isolated, trusted network.
+  allowInsecureTransport: false
+
+intelligence:
+  secretName: rl-spectra-intelligence   # keys: username, password
+  create: false                         # true: create secretName from username/password
+  username: ""
+  password: ""
+  url: ""                               # override with the T1000/ThreatDB URL in air-gapped sites
+
+verdictStore:
+  storageClass: ""
+  size: 2Gi
+
+inspect:
+  # Pass the Spectra Intelligence credentials to rl-inspect (enables destination reputation).
+  useIntelligence: true
+  fast:
+    replicas: 2
+    lookupMs: 300
+    resources: {requests: {cpu: 500m, memory: 256Mi}, limits: {cpu: "2", memory: 1Gi}}
+  deep:
+    replicas: 2
+    timeoutS: 4
+    resources: {requests: {cpu: 500m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
+
+interceptor:
+  replicas: 2
+  resources: {requests: {cpu: 250m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+
+enrich:
+  enabled: true
+  nodeSelector: {openshell.nvidia.com/gateway: "true"}   # nodes where the gateway writes ocsf.jsonl
+  tolerations: []
+  ocsfHostPath: /var/log/openshell          # where the gateway writes ocsf.jsonl
+  outPath: /var/log/rl-openshell
+  revokeWebhook: ""                         # e.g. https://admission.corp.internal/hooks/rl-revoke
+  pollSeconds: 60

@@ -1,0 +1,72 @@
+# Baseline sandbox policy with RL middleware attached.
+# Apply: openshell policy set <sandbox> --policy policy.rl-baseline.yaml
+# The interceptor injects the network_middlewares block into every
+# CreateSandbox that lacks it and refuses UpdateConfig calls that remove it.
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/usr, /lib, /etc, /proc, /dev/urandom]
+  read_write: [/sandbox, /tmp, /dev/null]
+
+landlock:
+  compatibility: best_effort
+
+network_middlewares:
+  # Every allowed destination gets hash + type checks inside the 500 ms budget.
+  rl-fast:
+    name: ReversingLabs fast path
+    middleware: rl-inspect-fast
+    order: 10
+    on_error: fail_closed
+    endpoints:
+      include: ["**"]
+      exclude: ["artifactory.corp.internal"]   # the verified mirror is inspected at admission, not inline
+    config:
+      mode: observe            # flip to enforce per destination after the pilot measurements
+      path: fast
+      # on_lookup_error defaults to allow; hold denies fast-path lookup failures in enforce mode.
+      deny_types: [executable, script, pickle]
+      allow_unknown: true
+
+  # Destinations where unknown content must be analyzed before release.
+  rl-deep:
+    name: ReversingLabs deep path
+    middleware: rl-inspect-deep
+    order: 20
+    on_error: fail_closed
+    endpoints:
+      include: ["*.sharepoint.com", "drive.google.com", "*.googleusercontent.com", "uploads.github.com", "files.slack.com"]
+    config:
+      mode: observe
+      path: deep
+      deny_types: [executable, script, pickle, archive]
+      deny_suspicious: true
+      skip_uninspectable: false
+
+network_policies:
+  mirror:
+    name: Verified mirror (PyPI, npm, Hugging Face, NGC proxies)
+    endpoints:
+      - host: artifactory.corp.internal
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-only
+    binaries:
+      - path: /usr/bin/python3
+      - path: /usr/local/bin/pip
+      - path: /usr/bin/node
+      - path: /usr/bin/npm
+      - path: /usr/bin/curl
+  github_api:
+    name: GitHub API
+    endpoints:
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /usr/bin/gh
+      - path: /usr/bin/curl
