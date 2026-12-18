@@ -24,7 +24,7 @@ The inline services fail closed: if they can't decide, the gateway blocks the tr
 - **Spectra Detect Insight** (ReversingLabs, licensed) reachable from the cluster, for `rl-inspect`.
 - Optional: a **Spectra Intelligence** account (destination reputation, proposal review, `rl-enrich`)
   and **Spectra Assure** (`rl_admission`).
-- To build: Go 1.24, Docker or another OCI builder, Helm 3, Python 3.10+ for `rl_admission`.
+- To build: Go 1.24, Docker or another OCI builder, Helm 3. Python 3.10+ for `rl_admission`.
 
 ## Build and test
 
@@ -40,13 +40,14 @@ done
 `make build`/`make images` additionally run a dependency screen with ReversingLabs tooling
 and require `DEPENDENCY_INPUTS`; the plain `go`/`docker` commands above don't.
 
-`rl_admission`:
+`rl_admission` is an installable Python package (Python 3.10+, Linux or macOS; not on PyPI yet):
 
 ```sh
-cd admission
-python -m pip install -r requirements.txt
-python -m rl_admission --help
+pip install "git+https://github.com/reversinglabs/rl-openshell@main#subdirectory=admission"
+rl-admission --help
 ```
+
+See `admission/README.md` for each command and the ReversingLabs products and tools it needs.
 
 ## Deploy
 
