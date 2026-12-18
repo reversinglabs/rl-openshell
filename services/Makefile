@@ -1,6 +1,6 @@
 MOD=github.com/reversinglabs/rl-openshell
-VERSION?=0.1.0
-REGISTRY?=registry.reversinglabs.com/openshell
+VERSION?=0.3.0
+REGISTRY?=ghcr.io/reversinglabs/rl-openshell
 BINS=rl-inspect rl-interceptor rl-enrich
 DEPENDENCY_INPUTS?=
 ADMISSION_DIR:=$(abspath ../admission)

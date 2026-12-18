@@ -23,7 +23,7 @@ Every credential comes from a Kubernetes Secret in the release namespace. For ea
 | `rl-openshell-gateway-token` (`gateway.tokenSecretName`) | `token` | `rl-interceptor` (operator token with policy-read scope) | `gateway.tokenCreate=true`, `gateway.token` |
 | `openshell-gateway-ca` (`gateway.caSecretName`) | `ca.crt` | `rl-interceptor`; `rl-inspect` when `gateway.trustCA=true` | `gateway.caCreate=true`, `--set-file gateway.caCert=ca.crt` |
 | `rl-openshell-tls` (`tls.secretName`) | `tls.crt`, `tls.key` | all services (their own gRPC TLS, issued by the CA the gateway trusts) | `tls.create=true`, `--set-file tls.cert=...`, `--set-file tls.key=...` |
-| first entry of `imagePullSecrets` (`rl-registry`) | `.dockerconfigjson` | image pulls | `registryCredentials.create=true`, `.server`, `.username`, `.password` |
+| first entry of `imagePullSecrets` (none by default) | `.dockerconfigjson` | image pulls from a private registry | `registryCredentials.create=true`, `.server`, `.username`, `.password` |
 
 Insight (FIE) needs no credentials. `rl-inspect` reaches it at `insight.url`.
 
@@ -38,8 +38,9 @@ kubectl -n "$NS" create secret generic rl-spectra-intelligence \
 kubectl -n "$NS" create secret generic rl-openshell-gateway-token --from-literal=token="$RL_GATEWAY_TOKEN"
 kubectl -n "$NS" create secret generic openshell-gateway-ca --from-file=ca.crt=./gateway-ca.crt
 kubectl -n "$NS" create secret tls rl-openshell-tls --cert=./rl-openshell.crt --key=./rl-openshell.key
+# only for a private registry (then set imagePullSecrets: [{name: rl-registry}]):
 kubectl -n "$NS" create secret docker-registry rl-registry \
-  --docker-server=registry.reversinglabs.com --docker-username="$REG_USER" --docker-password="$REG_PASSWORD"
+  --docker-server="$REGISTRY" --docker-username="$REG_USER" --docker-password="$REG_PASSWORD"
 ```
 
 Use `--from-literal` with environment variables, as above, so the values don't land in shell history.
@@ -72,5 +73,6 @@ that already exists, or the install fails with an ownership conflict.
 | `inspect.useIntelligence` | `true` | Pass Spectra Intelligence credentials to `rl-inspect` (destination reputation) |
 | `insight.allowInsecureTransport` | `false` | Allows a plain-HTTP Insight URL. Install fails with a clear error if `insight.url` is `http://` and this is `false`. Set `true` only on an isolated, trusted network |
 | `enrich.enabled`, `enrich.nodeSelector` | `true`, `openshell.nvidia.com/gateway: "true"` | `rl-enrich` must run where the gateway writes `ocsf.jsonl` |
-| `image.registry`, `image.tag`, `image.digests` | `registry.reversinglabs.com/openshell`, `0.1.0`, pinned digests | A digest, when set, wins over the tag |
+| `image.registry`, `image.tag`, `image.digests` | `ghcr.io/reversinglabs/rl-openshell`, `0.3.0`, none | Images are published by the repository's release workflow. A digest, when set, wins over the tag; pin digests in production |
+| `imagePullSecrets` | `[]` | Needed only for a private registry |
 

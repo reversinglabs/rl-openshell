@@ -1,12 +1,13 @@
 image:
-  registry: registry.reversinglabs.com/openshell
-  tag: 0.1.0
-  # Optional immutable image digests, including the sha256: prefix.
-  digests: {inspect: "sha256:ce82d254a23461c6323a0033a4132009f6d21128dca03489ce72677f90d8c1f0", enrich: "sha256:64c8aa8e2af49c268aa6330cff49398064f1f4541c1debffa1240c5b63bb19d3", interceptor: "sha256:4dce011179b65e5fd888b7329f7aa9775e2c9ac23a96c505311656c2df97e150"}
+  # Published by the repository's GitHub Actions workflow on each release tag (signed, with SBOM).
+  registry: ghcr.io/reversinglabs/rl-openshell
+  tag: "0.3.0"
+  # Optional immutable digests (sha256:...). When set, a digest wins over the tag.
+  digests: {inspect: "", enrich: "", interceptor: ""}
   pullPolicy: IfNotPresent
-imagePullSecrets: [{name: rl-registry}]
-
-# Optional: let the chart create the image pull Secret named in imagePullSecrets[0].
+# Public images need no pull Secret. For a private registry, add one, e.g. [{name: rl-registry}].
+imagePullSecrets: []
+# Optional: let the chart create the image pull Secret named in imagePullSecrets[0] (set imagePullSecrets first).
 # Leave create=false to use a Secret created beforehand (see README.md).
 registryCredentials:
   create: false

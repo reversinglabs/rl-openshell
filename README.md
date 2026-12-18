@@ -2,7 +2,7 @@
 
 > **Status: preview.** The services are tested with unit and in-process tests and have
 > been run against an OpenShell 0.1.4 gateway in a lab. They aren't yet supported for
-> production use. Container images aren't published yet; build them from this repository.
+> production use.
 
 [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) runs AI agents in sandboxes and lets
 extension services inspect and govern what the agents do. This repository adds
@@ -32,7 +32,7 @@ The inline services fail closed: if they can't decide, the gateway blocks the tr
 cd services
 go vet ./cmd/... ./internal/... && go test ./...     # unit + in-process tests
 ./tests/e2e/run-local-poc.sh                          # synthetic end-to-end demo, no cluster needed
-for b in rl-inspect rl-interceptor rl-enrich; do
+for b in rl-inspect rl-interceptor rl-enrich; do        # optional: your own images
   docker build -f build/Dockerfile --build-arg BIN=$b -t <your-registry>/$b:<tag> .
 done
 ```
@@ -49,6 +49,26 @@ rl-admission --help
 
 See `admission/README.md` for each command and the ReversingLabs products and tools it needs.
 
+## Container images
+
+Each release tag (`vX.Y.Z`) builds the images with GitHub Actions and publishes them to
+GitHub Container Registry, signed with Sigstore cosign (keyless) and with an SBOM and build provenance:
+
+```text
+ghcr.io/reversinglabs/rl-openshell/rl-inspect:<version>
+ghcr.io/reversinglabs/rl-openshell/rl-interceptor:<version>
+ghcr.io/reversinglabs/rl-openshell/rl-enrich:<version>
+```
+
+Images are `linux/amd64`, built `FROM scratch`, and run as non-root (UID 65532). Verify an image before use:
+
+```sh
+cosign verify ghcr.io/reversinglabs/rl-openshell/rl-inspect:<version> \
+  --certificate-identity-regexp '^https://github.com/reversinglabs/rl-openshell/\.github/workflows/images\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/reversinglabs/rl-openshell/rl-inspect:<version> --repo reversinglabs/rl-openshell
+```
+
 ## Deploy
 
 1. Install OpenShell with the RL overlay values in `deploy/openshell/`
@@ -60,9 +80,11 @@ See `admission/README.md` for each command and the ReversingLabs products and to
 ```sh
 helm install rl-openshell deploy/helm/rl-openshell -n rl-openshell --create-namespace \
   --set gateway.issuer=openshell-gateway:<gateway_id> \
-  --set image.registry=<your-registry> \
   --set insight.url=https://<insight-host>
 ```
+
+The chart uses the published images by default. To use your own build, set `image.registry`
+(and `imagePullSecrets` for a private registry). Pin `image.digests` in production.
 
 The chart refuses a plain-`http://` Insight URL unless you set
 `insight.allowInsecureTransport=true`, which is meant only for isolated test networks.
