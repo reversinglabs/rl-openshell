@@ -95,8 +95,8 @@ The chart refuses a plain-`http://` Insight URL unless you set
 |---|---|
 | `deploy/helm/rl-openshell/README.md` | Chart: credentials, settings, install |
 | `docs/07-runbook.md` | Operations: authentication, transport, failure behaviour |
-| `docs/04-rl-product-apis.md` | The ReversingLabs product APIs the services call |
-| `docs/05-openshell-internals.md` | Notes on OpenShell's extension protocols and configuration |
+| [ReversingLabs documentation](https://docs.reversinglabs.com/) | The ReversingLabs products and APIs the services call (Spectra Detect Insight, Spectra Intelligence, Spectra Assure) |
+| [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) | OpenShell itself, including its extension protocols and configuration |
 | `docs/COMPAT.md` | Tested OpenShell, Insight and protocol versions |
 
 ## Security

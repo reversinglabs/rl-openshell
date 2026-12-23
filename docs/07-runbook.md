@@ -1,8 +1,8 @@
 # Operations runbook
 
-## Integrity Scope and Authentication
+## Authentication and transport
 
-Set `RL_ALLOW_INSECURE_TRANSPORT=true` for `http://` Insight or TiCloud endpoints. This flag also relaxes the gateway gRPC CA check.
+Set `RL_ALLOW_INSECURE_TRANSPORT=true` for `http://` Insight or Spectra Intelligence endpoints. This flag also relaxes the gateway gRPC CA check.
 
 
 `rl-inspect` and `rl-interceptor` require `RL_GATEWAY_JWKS_URL` with HTTPS,
